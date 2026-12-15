@@ -1,23 +1,23 @@
 # Nova Desktop
 
-Find and launch your apps, fast. A quiet, keyboard-first launcher for Windows, part of the Nova family.
+Every Nova product in one place. A calm desktop home for the Nova family.
 
 Built with **Tauri 2 + React + TypeScript + Rust**.
 
 ## Status
 
-0.1, the basics:
+0.2:
 
-- A clean window with **NOVA** at the top, a search box and your apps.
-- Apps come from the Start Menu (per-user and all-users shortcuts).
-- Type to filter (prefix, word-start and initials matching: `vsc` finds Visual Studio Code). Apps you open often rank higher.
-- `↑` `↓` `PgUp` `PgDn` to move, `Enter` to open, `Esc` to clear.
+- **NOVA** at the top left. Its arrow opens a menu with **Settings** (empty for now) and **Give Feedback**, which opens Nova.Review.
+- A magnifying glass at the top right expands into a search bar. You can also just start typing.
+- The account button at the far right opens the Nova Account panel, with a quiet note that Nova Accounts are still in development.
+- Glass cards, all the same size, for each available Nova product: Atlas, Vexa, NovaCut, Replay.GG, Nova.Review and Nova.Help. A card opens the product's site.
 
 ## How it stays light
 
-- **No polling.** The app list is scanned once at startup on a background thread, and again when the window regains focus, at most once every 30 seconds. While idle it does nothing.
-- **Instant start.** The last scan is cached to disk and shown immediately; the fresh scan replaces it only if something changed.
-- **Safe launching.** The window can only launch paths that came from the app's own scan, opened through the Windows shell exactly as a double-click would.
+- Nothing runs in the background and nothing animates while idle. The coloured backdrop is static.
+- Transitions are short (140 to 220 ms) and switch off entirely when Windows asks for reduced motion.
+- The window can only open the Nova links listed in `src-tauri/src/lib.rs`, through the Windows shell.
 
 ## Develop
 
@@ -40,7 +40,8 @@ The app is at `src-tauri/target/release/nova-desktop.exe`, the installer under `
 
 | Path | What it is |
 | --- | --- |
-| `src/App.tsx` | The window: header, search, list, keyboard handling |
-| `src/search.ts` | Ranking |
-| `src-tauri/src/apps.rs` | Start Menu scan, disk cache, launching |
-| `src-tauri/src/lib.rs` | Commands, background scan, throttling |
+| `src/App.tsx` | The window: header, menu, search, account panel, cards, settings |
+| `src/products.ts` | The Nova product list and search |
+| `src/icons.tsx` | Line icons |
+| `src/brand/` | Product marks, from the Nova site |
+| `src-tauri/src/lib.rs` | The `open_link` command and its allowlist |

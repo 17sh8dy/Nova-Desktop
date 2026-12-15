@@ -1,103 +1,77 @@
-mod apps;
+/// Every address the window may open. The page passes a URL; anything not listed here is refused,
+/// so the webview can never be used to open arbitrary links or programs.
+const ALLOWED_LINKS: &[&str] = &[
+    "https://atlas-website.shadylabs.workers.dev/",
+    "https://vexa.shadylabs.workers.dev/",
+    "https://nova-cut-site.shadylabs.workers.dev/",
+    "https://replay-gg-site.shadylabs.workers.dev/",
+    "https://nova-review.shadylabs.workers.dev/",
+    "https://nova-help.shadylabs.workers.dev/",
+    "https://nova-780.pages.dev/",
+    "https://nova-780.pages.dev/account",
+];
 
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, RwLock};
-use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, State};
-
-/// Rescans asked for within this window of the last one are skipped. Scans are triggered by
-/// events (startup, window focus), never by a timer, so the app does no work while idle.
-const RESCAN_COOLDOWN: Duration = Duration::from_secs(30);
-
-#[derive(Default)]
-struct Catalog {
-    apps: RwLock<Vec<apps::App>>,
-    scanning: AtomicBool,
-    last_scan: Mutex<Option<Instant>>,
-}
-
-fn cache_file(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_cache_dir().ok().map(|d| d.join("apps.json"))
-}
-
-/// Rescans on a background thread and pushes the new list to the window only if it changed.
-fn spawn_scan(app: AppHandle, force: bool) {
-    let catalog = app.state::<Catalog>();
-    {
-        let mut last = catalog.last_scan.lock().unwrap();
-        if !force && last.is_some_and(|t| t.elapsed() < RESCAN_COOLDOWN) {
-            return;
-        }
-        if catalog.scanning.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        *last = Some(Instant::now());
-    }
-    let worker = app.clone();
-    let spawned = std::thread::Builder::new()
-        .name("nova-app-scan".into())
-        .spawn(move || {
-            let fresh = apps::scan();
-            let app = worker;
-            let catalog = app.state::<Catalog>();
-            let changed = {
-                let mut current = catalog.apps.write().unwrap();
-                let changed = *current != fresh;
-                if changed {
-                    *current = fresh.clone();
-                }
-                changed
-            };
-            catalog.scanning.store(false, Ordering::Release);
-            if changed {
-                if let Some(file) = cache_file(&app) {
-                    apps::save_cache(&file, &fresh);
-                }
-                let _ = app.emit("apps-updated", fresh);
-            }
-        });
-    if spawned.is_err() {
-        app.state::<Catalog>().scanning.store(false, Ordering::Release);
-    }
-}
-
+/// Opens an allowed link in the default browser.
 #[tauri::command]
-fn list_apps(catalog: State<'_, Catalog>) -> Vec<apps::App> {
-    catalog.apps.read().unwrap().clone()
-}
-
-#[tauri::command]
-fn rescan(app: AppHandle) {
-    spawn_scan(app, false);
-}
-
-/// Launches only paths that came from our own scan, never an arbitrary path from the page.
-#[tauri::command]
-async fn launch_app(path: String, catalog: State<'_, Catalog>) -> Result<(), String> {
-    let known = catalog.apps.read().unwrap().iter().any(|a| a.path == path);
-    if !known {
-        return Err("That app is no longer installed".into());
+async fn open_link(url: String) -> Result<(), String> {
+    if !ALLOWED_LINKS.contains(&url.as_str()) {
+        return Err("That link isn't one Nova Desktop opens".into());
     }
-    tauri::async_runtime::spawn_blocking(move || apps::launch(&path))
+    tauri::async_runtime::spawn_blocking(move || shell_open(&url))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[cfg(windows)]
+fn shell_open(target: &str) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Com::{
+        CoInitializeEx, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    };
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let wide = |s: &str| -> Vec<u16> {
+        std::ffi::OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    };
+    let file = wide(target);
+    let verb = wide("open");
+    // SAFETY: both strings are NUL-terminated UTF-16 buffers that outlive the call. Shell
+    // execution wants COM on the calling thread; a repeat or mismatched init is harmless here.
+    let result = unsafe {
+        CoInitializeEx(
+            std::ptr::null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // ShellExecuteW reports success with a value greater than 32.
+    if result as isize > 32 {
+        Ok(())
+    } else {
+        Err(format!("Windows couldn't open the link (code {})", result as isize))
+    }
+}
+
+#[cfg(not(windows))]
+fn shell_open(_target: &str) -> Result<(), String> {
+    Err("Opening links is only supported on Windows for now".into())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .manage(Catalog::default())
-        .setup(|app| {
-            let handle = app.handle().clone();
-            // Show last session's list immediately, then refresh it in the background.
-            if let Some(file) = cache_file(&handle) {
-                *app.state::<Catalog>().apps.write().unwrap() = apps::load_cache(&file);
-            }
-            spawn_scan(handle, true);
-            Ok(())
-        })
-        .invoke_handler(tauri::generate_handler![list_apps, rescan, launch_app])
+        .invoke_handler(tauri::generate_handler![open_link])
         .run(tauri::generate_context!())
         .expect("error while running Nova Desktop");
 }
