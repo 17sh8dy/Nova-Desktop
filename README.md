@@ -4,20 +4,48 @@ Every Nova product in one place. A calm desktop home for the Nova family.
 
 Built with **Tauri 2 + React + TypeScript + Rust**.
 
-## Status
+## What it does
 
-0.2:
+- **NOVA** at the top left. Its arrow opens **Settings** (empty for now) and **Give Feedback** (Nova.Review).
+- A magnifying glass that expands into search. You can also just start typing.
+- The account button opens the Nova Account panel, with a quiet note that Nova Accounts are still in development.
+- Equal-size glass cards for every Nova product: Atlas, Vexa, NovaCut, Replay.GG, Nova.Review, Nova.Help, NovaLegal and the Nova site.
 
-- **NOVA** at the top left. Its arrow opens a menu with **Settings** (empty for now) and **Give Feedback**, which opens Nova.Review.
-- A magnifying glass at the top right expands into a search bar. You can also just start typing.
-- The account button at the far right opens the Nova Account panel, with a quiet note that Nova Accounts are still in development.
-- Glass cards, all the same size, for each available Nova product: Atlas, Vexa, NovaCut, Replay.GG, Nova.Review and Nova.Help. A card opens the product's site.
+### Open App and Visit Website
+
+A product can have a desktop app, a website, or both.
+
+- Clicking a card opens the app when Nova has found it, otherwise the website.
+- Products with both have a **⋯** menu: **Open App**, **Visit Website** and **App Location…**.
+
+### Finding apps
+
+Every product has a permanent **Nova Product ID** (`nova.cut`, `nova.vexa`, ...). Nova Desktop looks
+for each app in its install manifest, then in Windows' installed-apps list, then in a few standard
+install folders. It never crawls a drive. See [docs/PRODUCT-MANIFEST.md](docs/PRODUCT-MANIFEST.md)
+for the IDs, the manifest format, and the lookup order.
+
+Each app shows one of three tags, and Nova never says an app isn't installed:
+
+| Tag | Meaning |
+| --- | --- |
+| **Detected** | Application location confirmed. |
+| **Not detected** | Nova couldn't locate the application. It might still be installed. |
+| **Unavailable** | Previously registered application is no longer accessible. |
+
+Clicking a tag shows where the app is and how Nova knows. There you can **Choose .exe…** to point
+Nova at it yourself, **Look again**, or remove a saved location.
 
 ## How it stays light
 
-- Nothing runs in the background and nothing animates while idle. The coloured backdrop is static.
-- Transitions are short (140 to 220 ms) and switch off entirely when Windows asks for reduced motion.
-- The window can only open the Nova links listed in `src-tauri/src/lib.rs`, through the Windows shell.
+- Nova looks for apps on first launch, then only when Windows' installed-apps list or the Nova
+  manifest folder changes. It checks that when the window regains focus, at most every 10 seconds,
+  and the check is one registry listing. Nothing runs on a timer, and the app uses no CPU while idle.
+- Found locations are saved in `%APPDATA%\dev.nova.desktop\products.json`, so the cards are right
+  the moment the window opens.
+- Transitions are short (140 to 220 ms) and switch off when Windows asks for reduced motion.
+- The window names a product, never a path, when it opens an app, and can only open the Nova
+  websites in `src-tauri/src/catalog.rs`.
 
 ## Develop
 
@@ -34,14 +62,18 @@ Build an installer:
 npm run tauri build
 ```
 
-The app is at `src-tauri/target/release/nova-desktop.exe`, the installer under `src-tauri/target/release/bundle/nsis/`.
+Rust tests: `cargo test` in `src-tauri`.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `src/App.tsx` | The window: header, menu, search, account panel, cards, settings |
-| `src/products.ts` | The Nova product list and search |
-| `src/icons.tsx` | Line icons |
-| `src/brand/` | Product marks, from the Nova site |
-| `src-tauri/src/lib.rs` | The `open_link` command and its allowlist |
+| `src/ProductCard.tsx` | A product card, its ⋯ menu and status tag |
+| `src/AppDialog.tsx` | The app location dialog |
+| `src/products.ts` | Product types, status wording, search |
+| `src-tauri/src/catalog.rs` | The Nova products, their IDs, websites and how to recognise their apps |
+| `src-tauri/src/detect.rs` | Manifest, installed-apps list and folder lookups |
+| `src-tauri/src/store.rs` | Saved app locations |
+| `src-tauri/src/lib.rs` | Commands and the change-triggered check |
+| `docs/PRODUCT-MANIFEST.md` | Nova Product IDs and the install manifest spec |

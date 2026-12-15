@@ -1,50 +1,71 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ACCOUNT_URL, FEEDBACK_URL, filterProducts, type Product } from "./products";
-import {
-  AccountIcon,
-  ArrowUpRight,
-  BackIcon,
-  ChevronIcon,
-  FeedbackIcon,
-  SearchIcon,
-  SettingsIcon,
-} from "./icons";
+import { listen } from "@tauri-apps/api/event";
+import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
+import { ACCOUNT_URL, FEEDBACK_URL, PREVIEW_PRODUCTS, filterProducts, type Product } from "./products";
+import { AccountIcon, ArrowUpRight, BackIcon, ChevronIcon, FeedbackIcon, SearchIcon, SettingsIcon } from "./icons";
+import { ProductCard } from "./ProductCard";
+import { AppDialog } from "./AppDialog";
 
 const inTauri = "__TAURI_INTERNALS__" in window;
-type Popover = "menu" | "account" | null;
+/** "menu", "account", or "card:<product id>" for a card's ⋯ menu. */
+type Popover = string | null;
 type View = "home" | "settings";
 
-/** Closes a popover when a press lands outside every element in `refs`. */
-function useOutsidePress(active: boolean, refs: RefObject<HTMLElement | null>[], onOutside: () => void) {
-  useEffect(() => {
-    if (!active) return;
-    const onDown = (e: PointerEvent) => {
-      if (!refs.some((r) => r.current?.contains(e.target as Node))) onOutside();
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [active, refs, onOutside]);
-}
-
 export default function App() {
+  const [products, setProducts] = useState<Product[]>(inTauri ? [] : PREVIEW_PRODUCTS);
   const [view, setView] = useState<View>("home");
   const [popover, setPopover] = useState<Popover>(null);
+  const [details, setDetails] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
 
-  const menuRef = useRef<HTMLDivElement>(null);
-  const accountRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const results = useMemo(() => filterProducts(query), [query]);
-  const popoverRefs = useMemo(() => [menuRef, accountRef], []);
-  const searchRefs = useMemo(() => [searchRef], []);
+  const results = useMemo(() => filterProducts(products, query), [products, query]);
+  const detailsProduct = products.find((p) => p.id === details) ?? null;
 
-  useOutsidePress(popover !== null, popoverRefs, () => setPopover(null));
-  useOutsidePress(searchOpen && query === "", searchRefs, () => setSearchOpen(false));
+  // Subscribe first, then ask, so an update that lands in between is never missed.
+  useEffect(() => {
+    if (!inTauri) return;
+    let disposed = false;
+    const unlisten = listen<Product[]>("products-updated", (e) => {
+      setProducts(e.payload);
+      setLooking(false);
+    });
+    invoke<Product[]>("get_products").then((list) => !disposed && setProducts(list));
+    // Coming back to the window is when an app may have been installed; the check is throttled
+    // and only scans if Windows' installed-apps list actually changed.
+    const onFocus = () => invoke("refresh", { force: false });
+    window.addEventListener("focus", onFocus);
+    return () => {
+      disposed = true;
+      unlisten.then((off) => off());
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+
+  // A press outside any open popover closes it.
+  useEffect(() => {
+    if (!popover) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element).closest("[data-pop-root]")) setPopover(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [popover]);
+
+  useEffect(() => {
+    if (!searchOpen || query !== "") return;
+    const onDown = (e: PointerEvent) => {
+      if (!searchRef.current?.contains(e.target as Node)) setSearchOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [searchOpen, query]);
 
   useEffect(() => {
     if (searchOpen) inputRef.current?.focus();
@@ -52,7 +73,7 @@ export default function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => setNotice(null), notice.error ? 4000 : 1600);
+    const t = setTimeout(() => setNotice(null), notice.error ? 4500 : 1600);
     return () => clearTimeout(t);
   }, [notice]);
 
@@ -60,13 +81,14 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (popover) setPopover(null);
+        if (details) setDetails(null);
+        else if (popover) setPopover(null);
         else if (searchOpen) closeSearch();
         else if (view !== "home") setView("home");
         return;
       }
       const typing = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== " ";
-      if (typing && !searchOpen && document.activeElement?.tagName !== "INPUT") {
+      if (typing && !details && !searchOpen && document.activeElement?.tagName !== "INPUT") {
         // The input isn't focused yet, so carry this first keystroke into it ourselves.
         e.preventDefault();
         setView("home");
@@ -84,7 +106,7 @@ export default function App() {
     setSearchOpen(false);
   }
 
-  async function open(url: string, label: string) {
+  async function visit(url: string, label: string) {
     setPopover(null);
     if (!inTauri) {
       window.open(url, "_blank", "noopener");
@@ -98,8 +120,59 @@ export default function App() {
     }
   }
 
+  async function openApp(p: Product) {
+    setPopover(null);
+    if (!inTauri) return setNotice({ text: `Opening ${p.name}` });
+    try {
+      await invoke("launch_app", { id: p.id });
+      setNotice({ text: `Opening ${p.name}` });
+      setDetails(null);
+    } catch (err) {
+      setNotice({ text: String(err), error: true });
+      setDetails(p.id);
+    }
+  }
+
+  function showDetails(p: Product) {
+    setPopover(null);
+    setDetails(p.id);
+  }
+
+  async function chooseExe(p: Product) {
+    if (!inTauri) return;
+    const picked = await openFileDialog({
+      title: `Where is ${p.name}?`,
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Applications", extensions: ["exe"] }],
+    });
+    if (typeof picked !== "string") return;
+    try {
+      setProducts(await invoke<Product[]>("set_app_path", { id: p.id, path: picked }));
+      setNotice({ text: `Nova will open ${p.name} from there` });
+    } catch (err) {
+      setNotice({ text: String(err), error: true });
+    }
+  }
+
+  function lookAgain() {
+    if (!inTauri) return;
+    setLooking(true);
+    invoke("refresh", { force: true });
+  }
+
+  async function forget(p: Product) {
+    if (!inTauri) return;
+    setLooking(true);
+    setProducts(await invoke<Product[]>("forget_app", { id: p.id }));
+  }
+
   function onSearchKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter" && results[0]) open(results[0].url, results[0].name);
+    const first = results[0];
+    if (e.key !== "Enter" || !first) return;
+    if (first.hasApp && first.status === "detected") openApp(first);
+    else if (first.website) visit(first.website, first.name);
+    else showDetails(first);
   }
 
   return (
@@ -107,7 +180,7 @@ export default function App() {
       <div className="backdrop" aria-hidden="true" />
 
       <header className="topbar">
-        <div className="pop-anchor" ref={menuRef}>
+        <div className="pop-anchor" data-pop-root>
           <button
             className={popover === "menu" ? "brand is-open" : "brand"}
             aria-haspopup="menu"
@@ -117,11 +190,11 @@ export default function App() {
             <span className="wordmark">NOVA</span>
             <span className="chevron"><ChevronIcon /></span>
           </button>
-          <div className={popover === "menu" ? "popover menu is-open" : "popover menu"} role="menu" inert={popover !== "menu"}>
+          <div className={popover === "menu" ? "popover menu nav-menu is-open" : "popover menu nav-menu"} role="menu" inert={popover !== "menu"}>
             <button role="menuitem" onClick={() => { setView("settings"); setPopover(null); closeSearch(); }}>
               <SettingsIcon /> Settings
             </button>
-            <button role="menuitem" onClick={() => open(FEEDBACK_URL, "Nova.Review")}>
+            <button role="menuitem" onClick={() => visit(FEEDBACK_URL, "Nova.Review")}>
               <FeedbackIcon /> Give Feedback
             </button>
           </div>
@@ -148,7 +221,7 @@ export default function App() {
             </button>
           </div>
 
-          <div className="pop-anchor" ref={accountRef}>
+          <div className="pop-anchor" data-pop-root>
             <button
               className={popover === "account" ? "avatar is-open" : "avatar"}
               aria-label="Nova Account"
@@ -166,7 +239,7 @@ export default function App() {
                   <span>Not signed in</span>
                 </div>
               </div>
-              <button className="account-open" onClick={() => open(ACCOUNT_URL, "Nova Account")}>
+              <button className="account-open" onClick={() => visit(ACCOUNT_URL, "Nova Account")}>
                 Open Nova Account <ArrowUpRight />
               </button>
               <p className="account-note">
@@ -188,10 +261,20 @@ export default function App() {
           <>
             <div className="cards">
               {results.map((p) => (
-                <ProductCard key={p.name} product={p} onOpen={() => open(p.url, p.name)} />
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  menuOpen={popover === `card:${p.id}`}
+                  onToggleMenu={() => setPopover(popover === `card:${p.id}` ? null : `card:${p.id}`)}
+                  onOpenApp={() => openApp(p)}
+                  onVisit={() => p.website && visit(p.website, p.name)}
+                  onDetails={() => showDetails(p)}
+                />
               ))}
             </div>
-            {results.length === 0 && <p className="empty">No Nova products match “{query.trim()}”.</p>}
+            {results.length === 0 && products.length > 0 && (
+              <p className="empty">No Nova products match “{query.trim()}”.</p>
+            )}
           </>
         )}
       </main>
@@ -199,26 +282,18 @@ export default function App() {
       <footer className={notice ? (notice.error ? "notice is-on is-error" : "notice is-on") : "notice"} role="status">
         {notice?.text ?? ""}
       </footer>
-    </div>
-  );
-}
 
-function ProductCard({ product, onOpen }: { product: Product; onOpen: () => void }) {
-  return (
-    <button className="card" onClick={onOpen}>
-      <span className="card-top">
-        {product.icon ? (
-          <img className="card-icon" src={product.icon} alt="" width={48} height={48} />
-        ) : (
-          <span className="card-icon card-glyph" aria-hidden="true">{product.glyph}</span>
-        )}
-        <span className="card-go" aria-hidden="true"><ArrowUpRight /></span>
-      </span>
-      <span className="card-body">
-        <span className="card-name">{product.name}</span>
-        <span className="card-desc">{product.description}</span>
-      </span>
-      <span className="card-tag">{product.category}</span>
-    </button>
+      {detailsProduct && (
+        <AppDialog
+          product={detailsProduct}
+          busy={looking}
+          onClose={() => setDetails(null)}
+          onOpenApp={() => openApp(detailsProduct)}
+          onChoose={() => chooseExe(detailsProduct)}
+          onLookAgain={lookAgain}
+          onForget={() => forget(detailsProduct)}
+        />
+      )}
+    </div>
   );
 }

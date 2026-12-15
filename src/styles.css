@@ -10,6 +10,7 @@
   --glass-edge-hi: rgba(255, 255, 255, 0.18);
   --pop: rgba(22, 21, 32, 0.82);
   --amber: #f3c776;
+  --green: #6fe3a5;
   --danger: #ff8a8a;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --fast: 140ms;
@@ -175,8 +176,11 @@ svg {
 }
 
 .menu {
-  left: 0;
   min-width: 200px;
+}
+
+.nav-menu {
+  left: 0;
   transform-origin: top left;
 }
 
@@ -393,7 +397,7 @@ svg {
   background-color: rgba(255, 255, 255, 0.03);
 }
 
-.card:active {
+.card:has(.card-hit:active) {
   transform: translateY(0);
 }
 
@@ -450,8 +454,6 @@ svg {
 }
 
 .card-tag {
-  margin-top: auto;
-  align-self: flex-start;
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 0.74rem;
@@ -518,5 +520,6 @@ svg {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }
