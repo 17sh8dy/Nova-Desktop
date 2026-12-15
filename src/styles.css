@@ -1,0 +1,150 @@
+:root {
+  --bg: #0b0b12;
+  --panel: #13131d;
+  --edge: #22222f;
+  --ink: #ecebf5;
+  --ink-2: #9a99ad;
+  --brand: #b9a3ff;
+  --brand-soft: rgba(185, 163, 255, 0.12);
+  --danger: #ff8a8a;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  color-scheme: dark;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  user-select: none;
+}
+
+.shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 24px 12px;
+}
+
+.brand {
+  text-align: center;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-weight: 300;
+  font-size: 1.15rem;
+  letter-spacing: 0.55em;
+  /* Letter-spacing adds trailing space after the last letter; pull it back so the word stays centred. */
+  margin-right: -0.55em;
+  color: var(--ink);
+  padding-bottom: 22px;
+}
+
+.search input {
+  width: 100%;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 140ms var(--ease);
+}
+
+.search input::placeholder {
+  color: var(--ink-2);
+}
+
+.search input:focus {
+  border-color: var(--brand);
+}
+
+.apps {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0 2px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+
+.app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  cursor: default;
+  transition: background-color 120ms var(--ease);
+}
+
+.app.is-selected {
+  background: var(--brand-soft);
+}
+
+.mono {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  color: var(--brand);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.empty {
+  padding: 28px 10px;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.notice {
+  height: 26px;
+  line-height: 26px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+
+.notice.is-on {
+  opacity: 1;
+}
+
+.notice.is-error {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
