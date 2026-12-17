@@ -1,0 +1,333 @@
+/* ── wallpaper + effects switches ───────────────────────────────────────── */
+
+/* A custom image: one static layer, cover-fitted. The dim layer is a plain colour fill. */
+.backdrop--image {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: var(--bg);
+}
+
+.backdrop--image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(8 8 14 / calc(var(--dim, 0.25) * 1));
+}
+
+/* Glass blur off: drop the filter and make the surfaces a little more solid to compensate. */
+[data-blur="off"] .card,
+[data-blur="off"] .popover,
+[data-blur="off"] .dialog {
+  backdrop-filter: none;
+}
+
+[data-blur="off"] .popover,
+[data-blur="off"] .dialog {
+  background: rgba(22, 21, 32, 0.96);
+}
+
+[data-blur="off"] .card {
+  background: linear-gradient(160deg, rgba(30, 28, 44, 0.78), rgba(18, 17, 28, 0.72));
+}
+
+/* ── selection box ──────────────────────────────────────────────────────── */
+
+.marquee {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  display: none;
+  pointer-events: none;
+  border: 1px solid rgba(185, 163, 255, 0.8);
+  background: rgba(139, 92, 246, 0.16);
+  border-radius: 2px;
+  will-change: transform, width, height;
+}
+
+.card.is-picked {
+  border-color: var(--brand);
+  background-color: rgba(139, 92, 246, 0.12);
+}
+
+/* ── settings page ──────────────────────────────────────────────────────── */
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 22px;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav button {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  text-align: left;
+  color: var(--ink-2);
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.settings-nav button.is-current {
+  color: var(--ink);
+  background: var(--glass-hi);
+}
+
+.settings-body {
+  max-width: 720px;
+  padding-bottom: 32px;
+  user-select: text;
+}
+
+.settings-body h2 {
+  margin: 0 0 18px;
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.settings-body h2 span {
+  color: var(--ink-3);
+}
+
+.group {
+  margin-bottom: 18px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+}
+
+.group h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.group-note,
+.hint {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.hint {
+  margin-top: 12px;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+
+.msg {
+  margin: 8px 0 0;
+  font-size: 0.84rem;
+  color: var(--green);
+}
+
+.msg--error {
+  color: var(--danger);
+}
+
+.warn {
+  color: var(--amber) !important;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+  text-align: left;
+  border: 1px solid var(--glass-edge);
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+
+button.tile:not(:disabled):hover {
+  border-color: var(--glass-edge-hi);
+  background: var(--glass);
+}
+
+.tile.is-on {
+  border-color: var(--brand);
+  background: rgba(185, 163, 255, 0.08);
+}
+
+.tile:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.tile.is-soon {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tile-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 8px;
+  border-radius: 9px;
+  background: #0b0b12 center / cover no-repeat;
+  border: 1px solid var(--glass-edge);
+}
+
+/* Same three glows as the live backdrop, scaled to a thumbnail. */
+.tile-art--nova {
+  background:
+    radial-gradient(42% 50% at 18% 22%, rgba(139, 92, 246, 0.5), transparent 70%),
+    radial-gradient(38% 46% at 84% 78%, rgba(56, 189, 248, 0.3), transparent 70%),
+    radial-gradient(30% 36% at 70% 12%, rgba(236, 72, 153, 0.22), transparent 70%),
+    var(--bg);
+}
+
+.tile-art--dusk {
+  background:
+    radial-gradient(50% 55% at 25% 80%, rgba(99, 102, 241, 0.4), transparent 70%),
+    radial-gradient(40% 46% at 80% 20%, rgba(168, 85, 247, 0.28), transparent 70%),
+    var(--bg);
+}
+
+.tile-art--ember {
+  background:
+    radial-gradient(50% 55% at 20% 25%, rgba(251, 146, 60, 0.38), transparent 70%),
+    radial-gradient(40% 46% at 82% 76%, rgba(244, 63, 94, 0.28), transparent 70%),
+    var(--bg);
+}
+
+.tile-empty {
+  color: var(--ink-3);
+  font-size: 0.78rem;
+}
+
+.tile-name {
+  padding: 0 2px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tile-sub {
+  padding: 0 2px;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--glass-hi);
+  border: 1px solid var(--glass-edge);
+  font-size: 0.9rem;
+  transition: border-color var(--fast) var(--ease);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--glass-edge-hi);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn--quiet {
+  background: none;
+  color: var(--ink-2);
+}
+
+.slider {
+  display: block;
+  margin-top: 16px;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+
+.slider span {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.slider input {
+  width: 100%;
+  accent-color: var(--brand);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+}
+
+.switch-row + .switch-row {
+  border-top: 1px solid var(--glass-edge);
+}
+
+.switch-row strong {
+  font-weight: 500;
+  font-size: 0.95rem;
+}
+
+.switch-row p {
+  margin: 3px 0 0;
+  color: var(--ink-3);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.switch {
+  flex: none;
+  width: 42px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background-color var(--fast) var(--ease);
+}
+
+.switch span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 160ms var(--ease);
+}
+
+.switch.is-on {
+  background: #8b5cf6;
+}
+
+.switch.is-on span {
+  transform: translateX(18px);
+}
+
+@media (max-width: 700px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+}

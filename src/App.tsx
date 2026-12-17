@@ -3,9 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { ACCOUNT_URL, FEEDBACK_URL, PREVIEW_PRODUCTS, filterProducts, type Product } from "./products";
-import { AccountIcon, ArrowUpRight, BackIcon, ChevronIcon, FeedbackIcon, SearchIcon, SettingsIcon } from "./icons";
+import { AccountIcon, ArrowUpRight, ChevronIcon, FeedbackIcon, SearchIcon, SettingsIcon } from "./icons";
 import { ProductCard } from "./ProductCard";
 import { AppDialog } from "./AppDialog";
+import { SettingsView } from "./SettingsView";
+import { Marquee } from "./Marquee";
+import { readWallpaper, useSettings } from "./settings";
 
 const inTauri = "__TAURI_INTERNALS__" in window;
 /** "menu", "account", or "card:<product id>" for a card's ⋯ menu. */
@@ -22,8 +25,24 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
 
+  const [settings, updateSettings] = useSettings();
+  const [wallpaper, setWallpaper] = useState<Blob | null>(null);
+  const [wallpaperUrl, setWallpaperUrl] = useState<string | null>(null);
+
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    readWallpaper().then((b) => b && setWallpaper(b)).catch(() => {});
+  }, []);
+
+  // One object URL per image, released as soon as the image is replaced or removed.
+  useEffect(() => {
+    if (!wallpaper) return setWallpaperUrl(null);
+    const url = URL.createObjectURL(wallpaper);
+    setWallpaperUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [wallpaper]);
 
   const results = useMemo(() => filterProducts(products, query), [products, query]);
   const detailsProduct = products.find((p) => p.id === details) ?? null;
@@ -176,8 +195,17 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
-      <div className="backdrop" aria-hidden="true" />
+    <div className="shell" data-blur={settings.blur ? "on" : "off"}>
+      {settings.background === "custom" && wallpaperUrl ? (
+        <div
+          className="backdrop backdrop--image"
+          aria-hidden="true"
+          style={{ backgroundImage: `url(${wallpaperUrl})`, ["--dim" as string]: settings.dim }}
+        />
+      ) : (
+        <div className="backdrop" aria-hidden="true" />
+      )}
+      {settings.selectionBox && <Marquee />}
 
       <header className="topbar">
         <div className="pop-anchor" data-pop-root>
@@ -253,10 +281,14 @@ export default function App() {
 
       <main className="content">
         {view === "settings" ? (
-          <section className="settings" aria-labelledby="settings-title">
-            <button className="back" onClick={() => setView("home")}><BackIcon /> Back</button>
-            <h1 id="settings-title">Settings</h1>
-          </section>
+          <SettingsView
+            settings={settings}
+            update={updateSettings}
+            wallpaperUrl={wallpaperUrl}
+            onWallpaper={setWallpaper}
+            onBack={() => setView("home")}
+            notify={(text, error) => setNotice({ text, error })}
+          />
         ) : (
           <>
             <div className="cards">
