@@ -6,8 +6,9 @@ Built with **Tauri 2 + React + TypeScript + Rust**.
 
 ## What it does
 
-- **NOVA** at the top left. Its arrow opens **Settings** (empty for now) and **Give Feedback** (Nova.Review).
+- **NOVA** at the top left. Its arrow opens **Settings** (appearance and wallpaper) and **Give Feedback** (Nova.Review).
 - A magnifying glass that expands into search. You can also just start typing.
+- **F11** switches full screen on and off. The version number is in the bottom right corner.
 - The account button opens the Nova Account panel, with a quiet note that Nova Accounts are still in development.
 - Equal-size glass cards for every Nova product: Atlas, Vexa, NovaCut, Replay.GG, Nova.Review, Nova.Help, NovaLegal and the Nova site.
 

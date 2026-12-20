@@ -509,6 +509,17 @@ svg {
   transition: opacity 160ms var(--ease);
 }
 
+/* Sits in the status line's own row, so it never covers a card or takes a click. */
+.version {
+  position: absolute;
+  right: 16px;
+  bottom: 0;
+  line-height: 30px;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
 .notice.is-on {
   opacity: 1;
 }

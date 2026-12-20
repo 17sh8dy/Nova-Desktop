@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
+import { version } from "../package.json";
 import { ACCOUNT_URL, FEEDBACK_URL, PREVIEW_PRODUCTS, filterProducts, type Product } from "./products";
 import { AccountIcon, ArrowUpRight, ChevronIcon, FeedbackIcon, SearchIcon, SettingsIcon } from "./icons";
 import { ProductCard } from "./ProductCard";
@@ -95,6 +97,24 @@ export default function App() {
     const t = setTimeout(() => setNotice(null), notice.error ? 4500 : 1600);
     return () => clearTimeout(t);
   }, [notice]);
+
+  // F11 switches full screen on and off.
+  useEffect(() => {
+    if (!inTauri) return;
+    const onKey = async (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "F11") return;
+      e.preventDefault();
+      if (e.repeat) return;
+      try {
+        const win = getCurrentWindow();
+        await win.setFullscreen(!(await win.isFullscreen()));
+      } catch (err) {
+        setNotice({ text: String(err), error: true });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Start typing anywhere to search; Escape steps back one layer at a time.
   useEffect(() => {
@@ -314,6 +334,7 @@ export default function App() {
       <footer className={notice ? (notice.error ? "notice is-on is-error" : "notice is-on") : "notice"} role="status">
         {notice?.text ?? ""}
       </footer>
+      <span className="version">v{version}</span>
 
       {detailsProduct && (
         <AppDialog
