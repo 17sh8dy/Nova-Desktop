@@ -1,5 +1,6 @@
 mod catalog;
 mod detect;
+mod fullscreen;
 mod shell;
 mod store;
 
@@ -240,7 +241,8 @@ pub fn run() {
             open_link,
             launch_app,
             set_app_path,
-            forget_app
+            forget_app,
+            fullscreen::toggle_fullscreen
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nova Desktop");

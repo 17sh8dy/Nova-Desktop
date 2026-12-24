@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { version } from "../package.json";
 import { ACCOUNT_URL, FEEDBACK_URL, PREVIEW_PRODUCTS, filterProducts, type Product } from "./products";
@@ -106,8 +105,7 @@ export default function App() {
       e.preventDefault();
       if (e.repeat) return;
       try {
-        const win = getCurrentWindow();
-        await win.setFullscreen(!(await win.isFullscreen()));
+        await invoke("toggle_fullscreen");
       } catch (err) {
         setNotice({ text: String(err), error: true });
       }
